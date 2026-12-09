@@ -247,3 +247,66 @@
     if (!W || !H) return;
     wave.width = W * DPR; wave.height = H * DPR;
     wg.setTransform(DPR, 0, 0, DPR, 0, 0);
+    wg.clearRect(0, 0, W, H);
+
+    const P = PAL[state] || PAL.idle;
+    const c = P.rgb;
+
+    wg.strokeStyle = `rgba(${c},0.08)`;
+    wg.lineWidth = 1;
+    wg.beginPath();
+    wg.moveTo(0, H/2); wg.lineTo(W, H/2); wg.stroke();
+
+    let freq = null;
+    if (analyser && freqBuf && (state === 'listening' || state === 'speaking')) {
+      analyser.getByteFrequencyData(freqBuf);
+      freq = freqBuf;
+    }
+
+    const layers = 4;
+    for (let L = 0; L < layers; L++) {
+      wg.beginPath();
+      wg.strokeStyle = `rgba(${c},${0.92 - L * 0.2})`;
+      wg.lineWidth = (2.4 - L * 0.5);
+      wg.shadowColor = `rgb(${c})`;
+      wg.shadowBlur = (16 - L * 4);
+
+      for (let i = 0; i <= W; i += 2) {
+        const xn = i / W;
+        let v = 0;
+        if (freq && L === 0) {
+          const idx = Math.floor(xn * freq.length * 0.7);
+          v = (freq[idx] / 255 - 0.25) * 1.6;
+        } else if (state === 'speaking') {
+          v = Math.sin(xn * 22 + t/55) * Math.sin(xn * 5 + t/320) * 0.7
+            + Math.sin(xn * 48 + t/85) * 0.22;
+        } else if (state === 'answering') {
+          v = Math.sin(xn * 14 + t/40) * 0.5 + Math.sin(xn * 32 - t/70) * 0.25;
+        } else if (state === 'thinking') {
+          v = Math.sin(xn * 10 + t/38) * 0.20 + Math.sin(xn * 26 - t/58) * 0.10;
+        } else if (state === 'typing') {
+          v = Math.sin(xn * 40 + t/25) * 0.18 + Math.sin(xn * 12 - t/45) * 0.10;
+        } else if (state === 'listening') {
+          v = Math.sin(xn * 8 + t/220) * 0.14 + Math.sin(xn * 3 + t/420) * 0.08;
+        } else {
+          v = Math.sin(xn * 6 + t/800) * 0.06 + Math.sin(xn * 2.5 + t/1200) * 0.04;
+        }
+        const y = H/2 + v * H * 0.42 * (1 - L * 0.14);
+        if (i === 0) wg.moveTo(i, y); else wg.lineTo(i, y);
+      }
+      wg.stroke();
+    }
+    wg.shadowBlur = 0;
+  }
+
+  function frame(t) {
+    try { drawCore(t); drawWave(t); } catch (e) {}
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener('resize', () => {
+    core.width = 0; wave.width = 0;
+    DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  });
+  requestAnimationFrame(frame);
+  console.log('ULTRON 4D animation running');
+})();
